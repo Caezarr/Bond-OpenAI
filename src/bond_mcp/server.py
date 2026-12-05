@@ -158,8 +158,17 @@ class McpServer:
         return {"classification": value}
 
     async def _create(self, args: dict[str, Any]) -> dict[str, Any]:
-        payload = dict(args.get("task_input") or {})
-        idempotency_key = str(args.get("idempotency_key", "")).strip()
+        task_input = args.get("task_input")
+        if task_input is None:
+            task_input = {}
+        if not isinstance(task_input, dict):
+            # dict() on a string raised ValueError (an internal error) and
+            # silently turned a list of pairs into an object.
+            raise PolicyError("invalid_task", "task_input must be an object")
+        payload = dict(task_input)
+        raw_key = args.get("idempotency_key")
+        # str() turned null into the key "None", shared by every such request.
+        idempotency_key = raw_key.strip() if isinstance(raw_key, str) else ""
         if not idempotency_key:
             raise PolicyError("idempotency_required", "idempotency_key is required")
         payload["idempotency_key"] = idempotency_key
