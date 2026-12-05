@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fakes import NOT_ALLOWED, FakeProvider, create_call, task_payload, tool_call
 
 from bond_mcp.server import McpServer
@@ -68,6 +69,44 @@ async def test_missing_idempotency_key_is_rejected(
     response = await server.handle(create_call(task_payload(confirmed=True), key="  "))
     assert response is not None and response["result"]["isError"] is True
     assert _content(response)["code"] == "idempotency_required"
+    assert provider.created == []
+
+
+@pytest.mark.parametrize("key", [None, 42, ["k1"]])
+async def test_non_string_idempotency_key_is_rejected(
+    server: McpServer, provider: FakeProvider, key: object
+) -> None:
+    # str(None) used to become the key "None", shared by every null-key request.
+    arguments = {"idempotency_key": key, "task_input": task_payload(confirmed=True)}
+    response = await server.handle(tool_call("bond.create_phone_task", arguments))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "idempotency_required"
+    assert provider.created == []
+
+
+@pytest.mark.parametrize("task_input", ["call +33600000000", [["task_id", "t1"]], 7])
+async def test_non_object_task_input_is_a_tool_error(
+    server: McpServer, provider: FakeProvider, task_input: object
+) -> None:
+    # dict() raised ValueError on a string and accepted a list of pairs.
+    arguments = {"idempotency_key": "key-1", "task_input": task_input}
+    response = await server.handle(tool_call("bond.create_phone_task", arguments))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "invalid_task"
+    assert provider.created == []
+
+
+async def test_missing_task_input_still_asks_for_fields(server: McpServer) -> None:
+    response = await server.handle(tool_call("bond.create_phone_task", {"idempotency_key": "k"}))
+    assert _content(response)["code"] == "needs_input"
+
+
+async def test_non_string_language_is_a_tool_error_not_an_internal_error(
+    server: McpServer, provider: FakeProvider
+) -> None:
+    response = await server.handle(create_call(task_payload(confirmed=True, language=["fr"])))
+    assert response is not None and "error" not in response
+    assert _content(response)["code"] == "invalid_language"
     assert provider.created == []
 
 
