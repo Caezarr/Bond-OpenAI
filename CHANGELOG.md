@@ -15,6 +15,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 - Expanded French README (README.fr.md) to match English version coverage: product flow, MCP tools, environment variables, safety defaults, local demo, support, project goals, and runtime boundary sections.
 
+### Fixed
+
+- `bond.create_phone_task` and the demo relay: a `null` `idempotency_key` was turned into the string `"None"`, so unrelated tasks shared one key (replayed or conflicted). Non-string keys are now rejected (`idempotency_required` on the MCP tool, `invalid_idempotency_key` in the task payload).
+- `bond.create_phone_task`: a non-object `task_input` (e.g. a string) crashed into a JSON-RPC internal error and a list of pairs was silently accepted; it now returns `invalid_task`.
+- Task policy: a non-string `language` (list or object) raised `TypeError` instead of `invalid_language`, and a non-string or blank `timezone` was accepted as is; it now returns `invalid_timezone`.
+
 ## [0.1.0] — 2026-08
 
 ### Added

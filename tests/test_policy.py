@@ -88,3 +88,37 @@ def test_non_object_task_is_rejected() -> None:
     with pytest.raises(PolicyError) as exc:
         build_task(["not", "a", "dict"], Policy(frozenset({ALLOWED})))
     assert exc.value.code == "invalid_task"
+
+
+@pytest.mark.parametrize("language", [["en"], {"code": "en"}, 1, None])
+def test_non_string_language_is_a_policy_error_not_a_crash(language: object) -> None:
+    # A list or object is unhashable: the set lookup used to raise TypeError.
+    with pytest.raises(PolicyError) as exc:
+        build_task(task_payload(language=language), Policy(frozenset({ALLOWED})))
+    assert exc.value.code == "invalid_language"
+
+
+@pytest.mark.parametrize("timezone", [None, 2, "", "   ", ["Europe/Paris"]])
+def test_timezone_must_be_a_non_empty_string(timezone: object) -> None:
+    with pytest.raises(PolicyError) as exc:
+        build_task(task_payload(timezone=timezone), Policy(frozenset({ALLOWED})))
+    assert exc.value.code == "invalid_timezone"
+
+
+def test_timezone_defaults_and_passes_through() -> None:
+    policy = Policy(frozenset({ALLOWED}))
+    assert build_task(task_payload(), policy).timezone == "Europe/Brussels"
+    assert build_task(task_payload(timezone="Europe/Paris"), policy).timezone == "Europe/Paris"
+
+
+def test_null_idempotency_key_is_empty_not_the_string_none() -> None:
+    # str(None) == "None" made every null-key task share one idempotency key.
+    task = build_task(task_payload(idempotency_key=None), Policy(frozenset({ALLOWED})))
+    assert task.idempotency_key == ""
+
+
+@pytest.mark.parametrize("key", [1, 1.5, True, ["k"], {"k": 1}])
+def test_non_string_idempotency_key_is_rejected(key: object) -> None:
+    with pytest.raises(PolicyError) as exc:
+        build_task(task_payload(idempotency_key=key), Policy(frozenset({ALLOWED})))
+    assert exc.value.code == "invalid_idempotency_key"

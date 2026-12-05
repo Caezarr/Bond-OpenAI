@@ -53,11 +53,23 @@ def build_task(payload: Any, policy: Policy) -> PhoneTask:
     if payload.get("consent_confirmed") is not True:
         raise PolicyError("consent_required", "Explicit recipient consent is required")
     language = payload.get("language", "en")
-    if language not in {"en", "fr"}:
+    # isinstance first: a JSON list or object is unhashable and would raise a
+    # bare TypeError (an internal error) instead of a policy error.
+    if not isinstance(language, str) or language not in {"en", "fr"}:
         raise PolicyError("invalid_language", "language must be en or fr")
     goal = " ".join(payload["call_goal"].split())
     if len(goal) > 500:
         raise PolicyError("invalid_goal", "call_goal must be at most 500 characters")
+    timezone = payload.get("timezone", "Europe/Brussels")
+    if not isinstance(timezone, str) or not timezone.strip():
+        raise PolicyError("invalid_timezone", "timezone must be a non-empty string")
+    idempotency_key = payload.get("idempotency_key")
+    if idempotency_key is None:
+        # str(None) used to yield the shared key "None", so unrelated tasks
+        # sent with a null key replayed or conflicted with each other.
+        idempotency_key = ""
+    elif not isinstance(idempotency_key, str):
+        raise PolicyError("invalid_idempotency_key", "idempotency_key must be a string")
     return PhoneTask(
         task_id=payload["task_id"].strip(),
         caller_identity=payload["caller_identity"].strip(),
@@ -65,8 +77,8 @@ def build_task(payload: Any, policy: Policy) -> PhoneTask:
         call_goal=goal,
         consent_confirmed=True,
         language=language,
-        timezone=payload.get("timezone", "Europe/Brussels"),
-        idempotency_key=str(payload.get("idempotency_key", "")),
+        timezone=timezone,
+        idempotency_key=idempotency_key,
         confirmed=payload.get("confirmed") is True,
     )
 
