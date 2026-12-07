@@ -18,7 +18,7 @@ dependencies = [
   "python-multipart==0.0.34",
   "starlette==1.10.0",
   "twilio==9.13.0",
-  "uvicorn[standard]==0.54.0",
+  "uvicorn[standard]==0.55.0",
 ]
 
 [project.optional-dependencies]
