@@ -76,6 +76,27 @@ def test_relay_rejects_malformed_body(relay: DemoRelay) -> None:
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize(
+    "body, code",
+    [
+        ({"task": "not-an-object"}, "invalid_task"),
+        ({"task": None}, "invalid_task"),
+        ({}, "invalid_task"),
+        ({"task": {"task_id": "t1", "confirmed": True, "idempotency_key": "k"}}, "needs_input"),
+        ({"task": task_payload(confirmed=True, language=["en"])}, "invalid_language"),
+    ],
+)
+def test_relay_maps_invalid_payloads_to_400(
+    relay: DemoRelay, body: dict[str, object], code: str
+) -> None:
+    # PolicyError used to be returned as HTTP 409 Conflict for every
+    # validation failure, including a string or null task body.
+    with TestClient(relay.app()) as client:
+        response = client.post("/v1/calls", json=body, headers=AUTH)
+    assert response.status_code == 400
+    assert response.json()["error"] == code
+
+
 def test_relay_cancel(relay: DemoRelay, provider: FakeProvider) -> None:
     with TestClient(relay.app()) as client:
         call_id = client.post("/v1/calls", json=_body(), headers=AUTH).json()["call_id"]
