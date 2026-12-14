@@ -35,6 +35,43 @@ async def test_notifications_and_unknown_methods(server: McpServer) -> None:
     assert response is not None and response["error"]["code"] == -32601
 
 
+@pytest.mark.parametrize(
+    "params",
+    ["bond.classify_task", ["bond.classify_task"], 7],
+)
+async def test_tools_call_rejects_non_object_params(server: McpServer, params: object) -> None:
+    # params.get used to raise AttributeError and become an uncorrelated
+    # JSON-RPC internal error instead of Invalid params.
+    response = await server.handle(
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": params}
+    )
+    assert response is not None
+    assert "error" in response
+    assert response["error"]["code"] == -32602
+    assert response["id"] == 3
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [["not", "object"], "task_text", 1, True],
+)
+async def test_tools_call_rejects_non_object_arguments(
+    server: McpServer, arguments: object
+) -> None:
+    response = await server.handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "bond.classify_task", "arguments": arguments},
+        }
+    )
+    assert response is not None
+    assert "error" in response
+    assert response["error"]["code"] == -32602
+    assert response["id"] == 4
+
+
 async def test_classify_tool_never_dials(server: McpServer, provider: FakeProvider) -> None:
     response = await server.handle(
         tool_call("bond.classify_task", {"task_text": "Call +33600000000"})

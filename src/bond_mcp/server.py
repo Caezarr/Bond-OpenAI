@@ -113,10 +113,17 @@ class McpServer:
         if method == "tools/list":
             return _result(request_id, {"tools": self.tools()})
         if method == "tools/call":
-            params = message.get("params") or {}
-            return await self._call_tool(
-                request_id, params.get("name"), params.get("arguments") or {}
-            )
+            params = message.get("params")
+            if params is None:
+                params = {}
+            if not isinstance(params, dict):
+                return _error(request_id, -32602, "Invalid params")
+            arguments = params.get("arguments")
+            if arguments is None:
+                arguments = {}
+            if not isinstance(arguments, dict):
+                return _error(request_id, -32602, "Invalid params")
+            return await self._call_tool(request_id, params.get("name"), arguments)
         if request_id is not None:
             return _error(request_id, -32601, "Method not found")
         return None
