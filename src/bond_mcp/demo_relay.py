@@ -25,6 +25,10 @@ from .providers import PhoneProvider, provider_from_settings
 from .runtime import create_runtime_app
 from .store import ActiveCall, IdempotencyConflict, TaskStore
 
+# Idempotency / occupancy conflicts stay 409. Input and policy validation
+# used to share that status, so a string task body looked like a conflict.
+_CONFLICT_CODES = frozenset({"confirmation_required", "idempotency_conflict", "call_busy"})
+
 
 @dataclass(slots=True)
 class RelayRateLimiter:
@@ -106,7 +110,9 @@ class DemoRelay:
         except ProviderFailed:
             return JSONResponse({"error": "provider_unavailable"}, status_code=502)
         except (PolicyError, IdempotencyConflict, ActiveCall) as exc:
-            return JSONResponse({"error": error_code(exc), "message": str(exc)}, status_code=409)
+            code = error_code(exc)
+            status = 409 if code in _CONFLICT_CODES else 400
+            return JSONResponse({"error": code, "message": str(exc)}, status_code=status)
         except (TypeError, ValueError):
             return JSONResponse({"error": "invalid_request"}, status_code=400)
         payload = result.as_dict()

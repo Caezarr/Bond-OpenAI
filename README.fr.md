@@ -78,7 +78,7 @@ FREDO_TELEPHONY_PROVIDER=mock FREDO_ALLOWED_NUMBERS=+15555550100 FREDO_STATE_DIR
 Lancez la suite de tests hors ligne (opérateur simulé, aucun réseau) :
 
 ```bash
-uv run pytest      # 90 passed
+uv run pytest      # 142 passed
 ```
 
 ### Appels réels
@@ -104,7 +104,7 @@ Pour connecter un agent, affichez son entrée MCP avec `uv run bond-mcp install 
 
 ## Preuves dans le dépôt
 
-- **90 tests hors ligne** (`tests/`), sans réseau. Chaque invariant de sécurité de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#safety-invariants) renvoie au code qui l'applique et est verrouillé par un test : consentement, liste d'autorisation, aperçu avant appel, idempotence et rejeu, pas de recomposition aveugle, un seul appel actif, plafond de 180 s, appelant vérifié, pas d'enregistrement, rappels signés, aucun secret dans les résultats.
+- **142 tests hors ligne** (`tests/`), sans réseau. Chaque invariant de sécurité de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#safety-invariants) renvoie au code qui l'applique et est verrouillé par un test : consentement, liste d'autorisation, aperçu avant appel, idempotence et rejeu, pas de recomposition aveugle, un seul appel actif, plafond de 180 s, appelant vérifié, pas d'enregistrement, rappels signés, aucun secret dans les résultats.
 - **Contrôles statiques :** `ruff` (lint et format), `mypy`.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) lance lint, format, mypy, pytest et `uv build` à chaque push et pull request.
 - Décision de conception : [docs/decisions/0001-verified-caller-identity.md](docs/decisions/0001-verified-caller-identity.md).

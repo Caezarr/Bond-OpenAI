@@ -113,10 +113,17 @@ class McpServer:
         if method == "tools/list":
             return _result(request_id, {"tools": self.tools()})
         if method == "tools/call":
-            params = message.get("params") or {}
-            return await self._call_tool(
-                request_id, params.get("name"), params.get("arguments") or {}
-            )
+            params = message.get("params")
+            if params is None:
+                params = {}
+            if not isinstance(params, dict):
+                return _error(request_id, -32602, "Invalid params")
+            arguments = params.get("arguments")
+            if arguments is None:
+                arguments = {}
+            if not isinstance(arguments, dict):
+                return _error(request_id, -32602, "Invalid params")
+            return await self._call_tool(request_id, params.get("name"), arguments)
         if request_id is not None:
             return _error(request_id, -32601, "Method not found")
         return None
@@ -150,11 +157,13 @@ class McpServer:
 
     @staticmethod
     def _classify(args: dict[str, Any]) -> dict[str, Any]:
+        task_text = args.get("task_text")
+        # str() turned a list such as ["call", "+33600000000"] into a string
+        # that still matched phone-call keywords and a number pattern.
+        if not isinstance(task_text, str):
+            raise PolicyError("invalid_task", "task_text must be a string")
         context = args.get("context")
-        value = classify(
-            str(args.get("task_text", "")),
-            context if isinstance(context, dict) else None,
-        )
+        value = classify(task_text, context if isinstance(context, dict) else None)
         return {"classification": value}
 
     async def _create(self, args: dict[str, Any]) -> dict[str, Any]:

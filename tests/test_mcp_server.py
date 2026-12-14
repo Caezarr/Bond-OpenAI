@@ -35,12 +35,67 @@ async def test_notifications_and_unknown_methods(server: McpServer) -> None:
     assert response is not None and response["error"]["code"] == -32601
 
 
+@pytest.mark.parametrize(
+    "params",
+    ["bond.classify_task", ["bond.classify_task"], 7],
+)
+async def test_tools_call_rejects_non_object_params(server: McpServer, params: object) -> None:
+    # params.get used to raise AttributeError and become an uncorrelated
+    # JSON-RPC internal error instead of Invalid params.
+    response = await server.handle(
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": params}
+    )
+    assert response is not None
+    assert "error" in response
+    assert response["error"]["code"] == -32602
+    assert response["id"] == 3
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [["not", "object"], "task_text", 1, True],
+)
+async def test_tools_call_rejects_non_object_arguments(
+    server: McpServer, arguments: object
+) -> None:
+    response = await server.handle(
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "bond.classify_task", "arguments": arguments},
+        }
+    )
+    assert response is not None
+    assert "error" in response
+    assert response["error"]["code"] == -32602
+    assert response["id"] == 4
+
+
 async def test_classify_tool_never_dials(server: McpServer, provider: FakeProvider) -> None:
     response = await server.handle(
         tool_call("bond.classify_task", {"task_text": "Call +33600000000"})
     )
     assert _content(response) == {"classification": "phone_call"}
     assert provider.created == []
+
+
+@pytest.mark.parametrize("task_text", [None, ["call", "+33600000000"], 1, {"text": "call"}])
+async def test_classify_rejects_non_string_task_text(
+    server: McpServer, provider: FakeProvider, task_text: object
+) -> None:
+    # str() used to coerce a list into a string that still matched "call" and
+    # a phone pattern, so a malformed payload was classified as phone_call.
+    response = await server.handle(tool_call("bond.classify_task", {"task_text": task_text}))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "invalid_task"
+    assert provider.created == []
+
+
+async def test_classify_rejects_missing_task_text(server: McpServer) -> None:
+    response = await server.handle(tool_call("bond.classify_task", {}))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "invalid_task"
 
 
 async def test_create_returns_preview_before_confirmation(

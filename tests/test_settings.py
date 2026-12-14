@@ -34,6 +34,17 @@ def test_unknown_provider_is_rejected() -> None:
         Settings.from_env({"FREDO_TELEPHONY_PROVIDER": "pstn"})
 
 
+@pytest.mark.parametrize("value", ["0", "-1", "65536", "70000"])
+def test_port_must_be_a_valid_tcp_port(value: str) -> None:
+    with pytest.raises(ValueError, match="FREDO_PORT"):
+        Settings.from_env({**BASE, "FREDO_PORT": value})
+
+
+def test_port_defaults_to_8080() -> None:
+    assert Settings.from_env(BASE).port == 8080
+    assert Settings.from_env({**BASE, "FREDO_PORT": "443"}).port == 443
+
+
 def test_settings_reject_out_of_range_endpointing() -> None:
     with pytest.raises(ValueError, match="FREDO_EOT_THRESHOLD"):
         Settings.from_env({**BASE, "FREDO_EOT_THRESHOLD": "0.2"})

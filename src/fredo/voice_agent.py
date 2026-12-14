@@ -16,6 +16,24 @@ from .telephony import Telephony
 
 logger = logging.getLogger(__name__)
 
+
+def _parse_function_arguments(raw: object) -> dict[str, Any] | None:
+    """Return a JSON object for finish_demo, or None when the payload is unusable."""
+    if raw is None or raw == "":
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    if not isinstance(raw, (str, bytes, bytearray)):
+        return None
+    try:
+        parsed: Any = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    return parsed
+
+
 TranscriptCallback = Callable[[str, str], Awaitable[None]]
 OutcomeCallback = Callable[[dict[str, object]], Awaitable[None]]
 
@@ -251,22 +269,24 @@ class VoiceAgentSession:
             if function.name != "finish_demo":
                 content: dict[str, object] = {"error": "unsupported_function"}
             else:
-                try:
-                    arguments = json.loads(function.arguments or "{}")
-                except json.JSONDecodeError:
-                    arguments = {}
-                answer = str(arguments.get("answer", "")).strip()[:500]
-                summary = str(arguments.get("summary", "")).strip()[:1000]
-                content = {
-                    "works": arguments.get("works") is True,
-                    "answer": answer,
-                    "summary": summary,
-                }
-                await self.on_outcome(content)
-                self._finish_requested.set()
-                if self._silence is not None:
-                    self._silence.stop()
-                should_finish = True
+                arguments = _parse_function_arguments(function.arguments)
+                if arguments is None:
+                    # Invalid JSON used to hang up with empty fields; a JSON
+                    # null/array crashed on .get before any response was sent.
+                    content = {"error": "invalid_arguments"}
+                else:
+                    answer = str(arguments.get("answer", "")).strip()[:500]
+                    summary = str(arguments.get("summary", "")).strip()[:1000]
+                    content = {
+                        "works": arguments.get("works") is True,
+                        "answer": answer,
+                        "summary": summary,
+                    }
+                    await self.on_outcome(content)
+                    self._finish_requested.set()
+                    if self._silence is not None:
+                        self._silence.stop()
+                    should_finish = True
 
             response = AgentV1SendFunctionCallResponse(
                 type="FunctionCallResponse",

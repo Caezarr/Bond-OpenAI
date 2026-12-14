@@ -31,6 +31,13 @@ def _float(env: Mapping[str, str], name: str, default: float) -> float:
         raise ValueError(f"{name} must be a number") from exc
 
 
+def _port(env: Mapping[str, str]) -> int:
+    port = _integer(env, "FREDO_PORT", 8080)
+    if not 1 <= port <= 65535:
+        raise ValueError("FREDO_PORT must be between 1 and 65535")
+    return port
+
+
 def _demo_profile() -> dict[str, str]:
     """Read the public, non-secret demo relay profile shipped with the repo."""
     profile_paths = (
@@ -146,7 +153,7 @@ class Settings:
             allowed_numbers=_csv(env.get("FREDO_ALLOWED_NUMBERS")),
             public_url=(env.get("FREDO_PUBLIC_URL") or "").rstrip("/") or None,
             host=env.get("FREDO_HOST", "127.0.0.1"),
-            port=_integer(env, "FREDO_PORT", 8080),
+            port=_port(env),
             max_duration_seconds=max_duration,
             max_concurrent_calls=max_concurrent,
             listen_model=env.get("FREDO_LISTEN_MODEL", "flux-general-multi"),

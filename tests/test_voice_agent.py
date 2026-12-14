@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
+
 from fredo.agent_config import build_agent_settings
 from fredo.models import CallRequest
 from fredo.settings import Settings
@@ -101,3 +103,72 @@ async def test_duration_guard_hangs_up_at_the_cap() -> None:
     )
     await asyncio.wait_for(session._duration_guard(), timeout=1)
     assert telephony.hangups == ["CA1"]
+
+
+class _Function:
+    def __init__(self, arguments: object, name: str = "finish_demo") -> None:
+        self.id = "fn-1"
+        self.name = name
+        self.arguments = arguments
+
+
+class _FunctionEvent:
+    def __init__(self, arguments: object, name: str = "finish_demo") -> None:
+        self.functions = [_Function(arguments, name)]
+
+
+class _RecordingConnection:
+    def __init__(self) -> None:
+        self.responses: list[Any] = []
+
+    async def send_function_call_response(self, response: Any) -> None:
+        self.responses.append(response)
+
+
+def _function_session() -> tuple[VoiceAgentSession, list[dict[str, object]], _RecordingConnection]:
+    outcomes: list[dict[str, object]] = []
+
+    async def on_outcome(outcome: dict[str, object]) -> None:
+        outcomes.append(outcome)
+
+    session = VoiceAgentSession(
+        twilio_ws=Any,  # type: ignore[arg-type]
+        stream_sid="MZ1",
+        provider_call_id="CA1",
+        intent="Reserve a table",
+        language="en",
+        settings=Settings(),
+        telephony=_RecordingTelephony(),
+        on_transcript=None,  # type: ignore[arg-type]
+        on_outcome=on_outcome,
+    )
+    connection = _RecordingConnection()
+    session._connection = connection
+    return session, outcomes, connection
+
+
+@pytest.mark.parametrize("arguments", ["null", "[1]", "true", '"hello"', "{"])
+async def test_finish_demo_rejects_non_object_arguments(arguments: str) -> None:
+    # json.loads("null") / a JSON array used to raise AttributeError before a
+    # FunctionCallResponse was sent, and invalid JSON still hung up the call.
+    session, outcomes, connection = _function_session()
+    await session._handle_function_call(_FunctionEvent(arguments))
+    assert outcomes == []
+    assert session._finish_requested.is_set() is False
+    assert session._finish_task is None
+    assert len(connection.responses) == 1
+    assert "invalid_arguments" in connection.responses[0].content
+
+
+async def test_finish_demo_accepts_already_parsed_object_arguments() -> None:
+    session, outcomes, connection = _function_session()
+    await session._handle_function_call(
+        _FunctionEvent({"works": True, "answer": "yes", "summary": "booked"})
+    )
+    assert outcomes == [{"works": True, "answer": "yes", "summary": "booked"}]
+    assert session._finish_requested.is_set() is True
+    assert len(connection.responses) == 1
+    if session._finish_task is not None:
+        session._finish_task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await session._finish_task
