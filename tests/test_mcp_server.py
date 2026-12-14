@@ -80,6 +80,24 @@ async def test_classify_tool_never_dials(server: McpServer, provider: FakeProvid
     assert provider.created == []
 
 
+@pytest.mark.parametrize("task_text", [None, ["call", "+33600000000"], 1, {"text": "call"}])
+async def test_classify_rejects_non_string_task_text(
+    server: McpServer, provider: FakeProvider, task_text: object
+) -> None:
+    # str() used to coerce a list into a string that still matched "call" and
+    # a phone pattern, so a malformed payload was classified as phone_call.
+    response = await server.handle(tool_call("bond.classify_task", {"task_text": task_text}))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "invalid_task"
+    assert provider.created == []
+
+
+async def test_classify_rejects_missing_task_text(server: McpServer) -> None:
+    response = await server.handle(tool_call("bond.classify_task", {}))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "invalid_task"
+
+
 async def test_create_returns_preview_before_confirmation(
     server: McpServer, provider: FakeProvider
 ) -> None:
