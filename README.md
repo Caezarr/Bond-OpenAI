@@ -78,7 +78,7 @@ Expected `structuredContent` of the four responses (the process then keeps its c
 Run the offline test suite (fake carrier, no network):
 
 ```bash
-uv run pytest      # 90 passed
+uv run pytest      # 142 passed
 ```
 
 ### Real calls
@@ -104,7 +104,7 @@ To connect an agent, print its MCP entry with `uv run bond-mcp install --client 
 
 ## Proof in the repo
 
-- **90 offline tests** (`tests/`), no network. Each safety invariant in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#safety-invariants) maps to the code that enforces it and is pinned by a test: consent, allowlist, preview-before-dial, idempotency and replay, no blind redial, one active call, 180 s cap, verified caller ID, no recording, signed callbacks, no secrets in results.
+- **142 offline tests** (`tests/`), no network. Each safety invariant in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#safety-invariants) maps to the code that enforces it and is pinned by a test: consent, allowlist, preview-before-dial, idempotency and replay, no blind redial, one active call, 180 s cap, verified caller ID, no recording, signed callbacks, no secrets in results.
 - **Static checks:** `ruff` (lint and format), `mypy`.
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, format, mypy, pytest and `uv build` on every push and pull request.
 - Design decision record: [docs/decisions/0001-verified-caller-identity.md](docs/decisions/0001-verified-caller-identity.md).

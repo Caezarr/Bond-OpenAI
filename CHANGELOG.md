@@ -17,6 +17,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `tools/call`: a non-object `params` or `arguments` value (string, list, number) raised `AttributeError` instead of JSON-RPC `-32602` Invalid params.
+- `bond.classify_task`: a non-string `task_text` (for example a list) was coerced with `str()` and could be classified as `phone_call`; it now returns `invalid_task`.
+- Voice agent `finish_demo`: non-object JSON arguments crashed before a function response was sent, and invalid JSON hung up the call with empty fields. Unusable payloads now return `invalid_arguments` without hanging up.
+- `FREDO_PORT`: values outside 1–65535 (including `0` and `65536`) were accepted and only failed at bind time; `Settings.from_env` now rejects them.
+- Demo relay: validation failures such as a string or null `task` body were returned as HTTP 409 Conflict; they now return 400. Confirmation, idempotency and busy conflicts stay 409.
 - `bond.create_phone_task` and the demo relay: a `null` `idempotency_key` was turned into the string `"None"`, so unrelated tasks shared one key (replayed or conflicted). Non-string keys are now rejected (`idempotency_required` on the MCP tool, `invalid_idempotency_key` in the task payload).
 - `bond.create_phone_task`: a non-object `task_input` (e.g. a string) crashed into a JSON-RPC internal error and a list of pairs was silently accepted; it now returns `invalid_task`.
 - Task policy: a non-string `language` (list or object) raised `TypeError` instead of `invalid_language`, and a non-string or blank `timezone` was accepted as is; it now returns `invalid_timezone`.
