@@ -10,6 +10,15 @@ def validate_twilio_signature(
     signature: str,
 ) -> bool:
     """Validate a Twilio webhook signature without exposing request data."""
+    if (
+        not auth_token
+        or not auth_token.strip()
+        or not url
+        or not url.strip()
+        or not signature
+        or not signature.strip()
+    ):
+        return False
     try:
         from twilio.request_validator import RequestValidator
 

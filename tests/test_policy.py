@@ -25,6 +25,13 @@ def test_policy_normalizes_allowlist_and_rejects_invalid_entries() -> None:
     assert exc.value.code == "invalid_destination"
 
 
+@pytest.mark.parametrize("value", [0, -1, True, False, 1.5, None, "180"])
+def test_policy_rejects_non_positive_max_duration(value: object) -> None:
+    with pytest.raises(PolicyError) as exc:
+        Policy(frozenset({ALLOWED}), max_duration_seconds=value)  # type: ignore[arg-type]
+    assert exc.value.code == "invalid_max_duration"
+
+
 def test_formatted_destination_matches_canonical_allowlist_entry() -> None:
     task = build_task(
         task_payload(destination_phone="+33 (6) 00-00-00-00"), Policy(frozenset({ALLOWED}))
