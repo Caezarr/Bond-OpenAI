@@ -15,7 +15,7 @@ dependencies = [
   "httpx==0.29.0",
   "PyJWT[crypto]==2.15.1",
   "python-dotenv==1.2.4",
-  "python-multipart==0.0.34",
+  "python-multipart==0.0.37",
   "starlette==1.10.0",
   "twilio==9.14.0",
   "uvicorn[standard]==0.56.0",
