@@ -17,6 +17,9 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Task store: `sqlite3` connections used as context managers were never closed, leaking file descriptors; write paths now use autocommit plus explicit `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`.
+- Policy: non-positive `max_duration_seconds` (including `0`, negatives, and `bool`) was accepted; `Policy` now fail-closes with `invalid_max_duration`.
+- Twilio signature checks: empty or whitespace `auth_token`, URL, or signature reached `RequestValidator`; they now return `False` first.
 - `tools/call`: a non-object `params` or `arguments` value (string, list, number) raised `AttributeError` instead of JSON-RPC `-32602` Invalid params.
 - `bond.classify_task`: a non-string `task_text` (for example a list) was coerced with `str()` and could be classified as `phone_call`; it now returns `invalid_task`.
 - Voice agent `finish_demo`: non-object JSON arguments crashed before a function response was sent, and invalid JSON hung up the call with empty fields. Unusable payloads now return `invalid_arguments` without hanging up.

@@ -21,6 +21,12 @@ class Policy:
     max_duration_seconds: int = 180
 
     def __post_init__(self) -> None:
+        # bool is a subclass of int (True == 1), so type() rejects it along with
+        # zero/negative values. Fail closed: a non-positive cap is not a cap.
+        if type(self.max_duration_seconds) is not int or self.max_duration_seconds <= 0:
+            raise PolicyError(
+                "invalid_max_duration", "max_duration_seconds must be a positive integer"
+            )
         # Normalize the operator-supplied allowlist once at the policy boundary.
         # Invalid entries fail closed instead of becoming unreachable targets.
         normalized = frozenset(normalize_phone(value) for value in self.allowed_numbers)
