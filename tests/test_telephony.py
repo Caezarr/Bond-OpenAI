@@ -58,6 +58,52 @@ async def test_twilio_requires_full_configuration() -> None:
         )
 
 
+async def test_twilio_hangup_requires_credentials() -> None:
+    with pytest.raises(TelephonyError, match="not configured"):
+        await TwilioTelephony(_settings(twilio_account_sid=None)).hangup("CA123")
+    with pytest.raises(TelephonyError, match="not configured"):
+        await TwilioTelephony(_settings(twilio_auth_token=None)).hangup("CA123")
+
+
+async def test_twilio_get_status_requires_credentials() -> None:
+    with pytest.raises(TelephonyError, match="not configured"):
+        await TwilioTelephony(_settings(twilio_account_sid=None)).get_status("CA123")
+    with pytest.raises(TelephonyError, match="not configured"):
+        await TwilioTelephony(_settings(twilio_auth_token=None)).get_status("CA123")
+
+
+async def test_twilio_hangup_rejects_blank_provider_call_id() -> None:
+    with pytest.raises(TelephonyError, match="provider_call_id"):
+        await TwilioTelephony(_settings()).hangup("")
+    with pytest.raises(TelephonyError, match="provider_call_id"):
+        await TwilioTelephony(_settings()).hangup("   ")
+
+
+async def test_twilio_get_status_rejects_blank_provider_call_id() -> None:
+    with pytest.raises(TelephonyError, match="provider_call_id"):
+        await TwilioTelephony(_settings()).get_status("")
+    with pytest.raises(TelephonyError, match="provider_call_id"):
+        await TwilioTelephony(_settings()).get_status("   ")
+
+
+async def test_twilio_status_callback_encodes_slash_in_call_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _FakeCalls()
+
+    class FakeClient:
+        def __init__(self, sid: str, token: str) -> None:
+            self.calls = calls
+
+    monkeypatch.setattr("twilio.rest.Client", FakeClient)
+    await TwilioTelephony(_settings()).place_call(
+        CallRequest(to="+33600000000", intent="Reserve"), "call/with/slash"
+    )
+    callback = calls.created[0]["status_callback"]
+    assert "call_id=call%2Fwith%2Fslash" in callback
+    assert "call/with/slash" not in callback
+
+
 def test_twiml_escapes_call_id_and_requires_https() -> None:
     twiml = build_twiml("https://runtime.example", 'x"/><Hangup/>')
     assert "wss://runtime.example/twilio/media" in twiml
