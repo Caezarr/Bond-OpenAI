@@ -63,7 +63,8 @@ class TwilioTelephony:
 
             client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
             callback = _public_endpoint(
-                settings.public_url or "", f"/twilio/status?call_id={quote(call_id)}"
+                settings.public_url or "",
+                f"/twilio/status?call_id={quote(call_id, safe='')}",
             )
             call = client.calls.create(
                 to=request.to,
@@ -83,6 +84,10 @@ class TwilioTelephony:
 
     async def hangup(self, provider_call_id: str) -> None:
         settings = self.settings
+        if not settings.twilio_account_sid or not settings.twilio_auth_token:
+            raise TelephonyError("Twilio transport is not configured")
+        if not provider_call_id.strip():
+            raise TelephonyError("provider_call_id is required")
 
         def _hangup() -> None:
             from twilio.rest import Client
@@ -97,6 +102,10 @@ class TwilioTelephony:
 
     async def get_status(self, provider_call_id: str) -> str:
         settings = self.settings
+        if not settings.twilio_account_sid or not settings.twilio_auth_token:
+            raise TelephonyError("Twilio transport is not configured")
+        if not provider_call_id.strip():
+            raise TelephonyError("provider_call_id is required")
 
         def _fetch() -> str:
             from twilio.rest import Client
