@@ -58,8 +58,8 @@ async def test_silence_monitor_reprompts_then_hangs_up() -> None:
         inject_message=inject,
         on_timeout=hangup,
         language="en",
-        reprompt_seconds=0.01,  # type: ignore[arg-type]
-        goodbye_seconds=0.01,  # type: ignore[arg-type]
+        reprompt_seconds=0.01,
+        goodbye_seconds=0.01,
     )
     monitor.notify_agent_audio_done()
     await asyncio.sleep(0.02)
@@ -87,8 +87,8 @@ async def test_silence_monitor_rearms_goodbye_when_reprompt_inject_fails() -> No
         inject_message=inject,
         on_timeout=hangup,
         language="en",
-        reprompt_seconds=0.01,  # type: ignore[arg-type]
-        goodbye_seconds=0.01,  # type: ignore[arg-type]
+        reprompt_seconds=0.01,
+        goodbye_seconds=0.01,
     )
     monitor.notify_agent_audio_done()
     await asyncio.sleep(0.05)
@@ -111,8 +111,8 @@ async def test_silence_monitor_successful_reprompt_waits_for_agent_audio_done() 
         inject_message=inject,
         on_timeout=hangup,
         language="en",
-        reprompt_seconds=0.01,  # type: ignore[arg-type]
-        goodbye_seconds=0.01,  # type: ignore[arg-type]
+        reprompt_seconds=0.01,
+        goodbye_seconds=0.01,
     )
     monitor.notify_agent_audio_done()
     await asyncio.sleep(0.05)
@@ -125,6 +125,87 @@ async def test_silence_monitor_successful_reprompt_waits_for_agent_audio_done() 
         "I can't hear anyone, so I'll try again another time. Goodbye.",
         "hangup",
     ]
+
+
+_EN_REPROMPT = "Sorry, are you still there?"
+_FR_REPROMPT = "Excusez-moi, êtes-vous toujours là ?"
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("fr", _FR_REPROMPT),
+        ("FR", _FR_REPROMPT),
+        ("fr-FR", _FR_REPROMPT),
+        ("fr_FR", _FR_REPROMPT),
+        ("fr-ca", _FR_REPROMPT),
+        ("en", _EN_REPROMPT),
+        ("en-US", _EN_REPROMPT),
+        ("de", _EN_REPROMPT),
+        ("", _EN_REPROMPT),
+    ],
+)
+async def test_silence_monitor_normalizes_language(language: str, expected: str) -> None:
+    events: list[str] = []
+
+    async def inject(message: str) -> None:
+        events.append(message)
+
+    async def hangup() -> None:
+        return None
+
+    monitor = SilenceMonitor(
+        inject_message=inject,
+        on_timeout=hangup,
+        language=language,
+        reprompt_seconds=0.01,
+        goodbye_seconds=0.01,
+    )
+    monitor.notify_agent_audio_done()
+    await asyncio.sleep(0.05)
+    monitor.stop()
+    assert events[0] == expected
+
+
+def test_silence_monitor_rejects_non_positive_timeouts() -> None:
+    async def inject(message: str) -> None:
+        del message
+
+    async def hangup() -> None:
+        return None
+
+    with pytest.raises(ValueError, match="reprompt_seconds"):
+        SilenceMonitor(
+            inject_message=inject,
+            on_timeout=hangup,
+            language="en",
+            reprompt_seconds=0,
+            goodbye_seconds=10,
+        )
+    with pytest.raises(ValueError, match="reprompt_seconds"):
+        SilenceMonitor(
+            inject_message=inject,
+            on_timeout=hangup,
+            language="en",
+            reprompt_seconds=-1,
+            goodbye_seconds=10,
+        )
+    with pytest.raises(ValueError, match="goodbye_seconds"):
+        SilenceMonitor(
+            inject_message=inject,
+            on_timeout=hangup,
+            language="en",
+            reprompt_seconds=10,
+            goodbye_seconds=0,
+        )
+    with pytest.raises(ValueError, match="goodbye_seconds"):
+        SilenceMonitor(
+            inject_message=inject,
+            on_timeout=hangup,
+            language="en",
+            reprompt_seconds=10,
+            goodbye_seconds=-5,
+        )
 
 
 class _RecordingTelephony:

@@ -16,6 +16,22 @@ _GOODBYE = {
 }
 
 
+def _normalize_language(language: str) -> str:
+    """Map a BCP-47-ish tag onto the two languages the monitor speaks."""
+    token = language.strip().lower().replace("_", "-")
+    primary = token.split("-", 1)[0]
+    if primary == "fr":
+        return "fr"
+    return "en"
+
+
+def _positive_seconds(value: int | float, *, name: str) -> float:
+    seconds = float(value)
+    if seconds <= 0:
+        raise ValueError(f"{name} must be > 0")
+    return seconds
+
+
 class SilenceMonitor:
     """Handle a quiet line gracefully instead of letting the model guess.
 
@@ -31,14 +47,14 @@ class SilenceMonitor:
         inject_message: Callable[[str], Awaitable[None]],
         on_timeout: Callable[[], Awaitable[None]],
         language: str,
-        reprompt_seconds: int,
-        goodbye_seconds: int,
+        reprompt_seconds: int | float,
+        goodbye_seconds: int | float,
     ) -> None:
         self._inject_message = inject_message
         self._on_timeout = on_timeout
-        self._language = "fr" if language == "fr" else "en"
-        self._reprompt_seconds = reprompt_seconds
-        self._goodbye_seconds = goodbye_seconds
+        self._language = _normalize_language(language)
+        self._reprompt_seconds = _positive_seconds(reprompt_seconds, name="reprompt_seconds")
+        self._goodbye_seconds = _positive_seconds(goodbye_seconds, name="goodbye_seconds")
         self._attempt = 0
         self._timer: asyncio.Task[None] | None = None
         self._stopped = False
