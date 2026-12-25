@@ -73,6 +73,60 @@ async def test_silence_monitor_reprompts_then_hangs_up() -> None:
     ]
 
 
+async def test_silence_monitor_rearms_goodbye_when_reprompt_inject_fails() -> None:
+    events: list[str] = []
+
+    async def inject(message: str) -> None:
+        events.append(message)
+        raise RuntimeError("inject failed")
+
+    async def hangup() -> None:
+        events.append("hangup")
+
+    monitor = SilenceMonitor(
+        inject_message=inject,
+        on_timeout=hangup,
+        language="en",
+        reprompt_seconds=0.01,  # type: ignore[arg-type]
+        goodbye_seconds=0.01,  # type: ignore[arg-type]
+    )
+    monitor.notify_agent_audio_done()
+    await asyncio.sleep(0.05)
+    monitor.stop()
+    assert events[0] == "Sorry, are you still there?"
+    assert "I can't hear anyone, so I'll try again another time. Goodbye." in events
+    assert "hangup" in events
+
+
+async def test_silence_monitor_successful_reprompt_waits_for_agent_audio_done() -> None:
+    events: list[str] = []
+
+    async def inject(message: str) -> None:
+        events.append(message)
+
+    async def hangup() -> None:
+        events.append("hangup")
+
+    monitor = SilenceMonitor(
+        inject_message=inject,
+        on_timeout=hangup,
+        language="en",
+        reprompt_seconds=0.01,  # type: ignore[arg-type]
+        goodbye_seconds=0.01,  # type: ignore[arg-type]
+    )
+    monitor.notify_agent_audio_done()
+    await asyncio.sleep(0.05)
+    assert events == ["Sorry, are you still there?"]
+    assert "hangup" not in events
+    monitor.notify_agent_audio_done()
+    await asyncio.sleep(0.05)
+    monitor.stop()
+    assert events[-2:] == [
+        "I can't hear anyone, so I'll try again another time. Goodbye.",
+        "hangup",
+    ]
+
+
 class _RecordingTelephony:
     def __init__(self) -> None:
         self.hangups: list[str] = []

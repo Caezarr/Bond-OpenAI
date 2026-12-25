@@ -86,6 +86,10 @@ class SilenceMonitor:
                 await self._inject_message(_REPROMPT[self._language])
             except Exception:
                 logger.debug("Silence reprompt injection failed", exc_info=True)
+                # Injection failed, so AgentAudioDone will never fire. Re-arm
+                # the goodbye/hangup timer instead of stalling forever.
+                if not self._stopped:
+                    self._arm()
             # Next timer arms on the following AgentAudioDone.
         elif self._attempt == 1:
             self._attempt = 2
