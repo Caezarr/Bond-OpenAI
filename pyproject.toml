@@ -16,7 +16,7 @@ dependencies = [
   "PyJWT[crypto]==2.15.1",
   "python-dotenv==1.2.4",
   "python-multipart==0.0.37",
-  "starlette==1.10.0",
+  "starlette==1.11.2",
   "twilio==9.14.1",
   "uvicorn[standard]==0.56.0",
 ]
