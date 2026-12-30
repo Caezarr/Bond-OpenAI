@@ -15,8 +15,18 @@ def _csv(value: str | None) -> frozenset[str]:
     return frozenset(part.strip() for part in value.split(",") if part.strip())
 
 
+def _present(env: Mapping[str, str], name: str) -> str | None:
+    raw = env.get(name)
+    if raw is None:
+        return None
+    stripped = raw.strip()
+    return stripped or None
+
+
 def _integer(env: Mapping[str, str], name: str, default: int) -> int:
-    raw = env.get(name, str(default))
+    raw = _present(env, name)
+    if raw is None:
+        return default
     try:
         return int(raw)
     except ValueError as exc:
@@ -24,7 +34,9 @@ def _integer(env: Mapping[str, str], name: str, default: int) -> int:
 
 
 def _float(env: Mapping[str, str], name: str, default: float) -> float:
-    raw = env.get(name, str(default))
+    raw = _present(env, name)
+    if raw is None:
+        return default
     try:
         return float(raw)
     except ValueError as exc:
@@ -128,7 +140,7 @@ class Settings:
         eot_timeout_ms = _integer(env, "FREDO_EOT_TIMEOUT_MS", 7000)
         if not 500 <= eot_timeout_ms <= 10000:
             raise ValueError("FREDO_EOT_TIMEOUT_MS must be between 500 and 10000")
-        eager_raw = env.get("FREDO_EAGER_EOT_THRESHOLD")
+        eager_raw = _present(env, "FREDO_EAGER_EOT_THRESHOLD")
         eager_eot_threshold: float | None = None
         if eager_raw:
             eager_eot_threshold = _float(env, "FREDO_EAGER_EOT_THRESHOLD", 0.5)
@@ -152,7 +164,7 @@ class Settings:
             endpoint_secret=env.get("FREDO_ENDPOINT_SECRET") or None,
             allowed_numbers=_csv(env.get("FREDO_ALLOWED_NUMBERS")),
             public_url=(env.get("FREDO_PUBLIC_URL") or "").rstrip("/") or None,
-            host=env.get("FREDO_HOST", "127.0.0.1"),
+            host=_present(env, "FREDO_HOST") or "127.0.0.1",
             port=_port(env),
             max_duration_seconds=max_duration,
             max_concurrent_calls=max_concurrent,

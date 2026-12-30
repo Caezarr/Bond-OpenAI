@@ -45,6 +45,39 @@ def test_port_defaults_to_8080() -> None:
     assert Settings.from_env({**BASE, "FREDO_PORT": "443"}).port == 443
 
 
+def test_blank_numeric_env_values_use_defaults() -> None:
+    # dotenv templates often ship `FREDO_PORT=` (empty, not unset). int("")
+    # used to fail closed as a parse error instead of applying the default.
+    settings = Settings.from_env(
+        {
+            **BASE,
+            "FREDO_PORT": "",
+            "FREDO_MAX_DURATION_SECONDS": "  ",
+            "FREDO_EOT_THRESHOLD": "",
+            "FREDO_EOT_TIMEOUT_MS": "",
+            "FREDO_SILENCE_REPROMPT_SECONDS": "",
+            "FREDO_SILENCE_GOODBYE_SECONDS": "",
+        }
+    )
+    assert settings.port == 8080
+    assert settings.max_duration_seconds == 180
+    assert settings.eot_threshold == 0.7
+    assert settings.eot_timeout_ms == 7000
+    assert settings.silence_reprompt_seconds == 12
+    assert settings.silence_goodbye_seconds == 10
+    assert (
+        Settings.from_env({**BASE, "FREDO_EAGER_EOT_THRESHOLD": "  "}).eager_eot_threshold is None
+    )
+
+
+def test_blank_host_uses_loopback_default() -> None:
+    # An empty FREDO_HOST used to be stored as "", which binds all interfaces
+    # (`sock.bind(('', port))`) instead of the documented 127.0.0.1 default.
+    assert Settings.from_env({**BASE, "FREDO_HOST": ""}).host == "127.0.0.1"
+    assert Settings.from_env({**BASE, "FREDO_HOST": "   "}).host == "127.0.0.1"
+    assert Settings.from_env({**BASE, "FREDO_HOST": "0.0.0.0"}).host == "0.0.0.0"
+
+
 def test_settings_reject_out_of_range_endpointing() -> None:
     with pytest.raises(ValueError, match="FREDO_EOT_THRESHOLD"):
         Settings.from_env({**BASE, "FREDO_EOT_THRESHOLD": "0.2"})
