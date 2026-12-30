@@ -17,6 +17,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `bond.get_phone_task_status` and `bond.cancel_phone_task`: a missing, blank, or non-string `call_id` was coerced with `str()` and returned `not_found`; they now return `invalid_call_id`.
 - Task store: `sqlite3` connections used as context managers were never closed, leaking file descriptors; write paths now use autocommit plus explicit `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`.
 - Policy: non-positive `max_duration_seconds` (including `0`, negatives, and `bool`) was accepted; `Policy` now fail-closes with `invalid_max_duration`.
 - Twilio signature checks: empty or whitespace `auth_token`, URL, or signature reached `RequestValidator`; they now return `False` first.

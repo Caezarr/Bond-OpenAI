@@ -211,3 +211,27 @@ async def test_status_and_cancel_tools(server: McpServer, provider: FakeProvider
     assert missing["code"] == "not_found"
     unknown = _content(await server.handle(tool_call("bond.unknown", {})))
     assert unknown["code"] == "unknown_tool"
+
+
+@pytest.mark.parametrize("tool", ["bond.get_phone_task_status", "bond.cancel_phone_task"])
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {},
+        {"call_id": None},
+        {"call_id": ""},
+        {"call_id": "   "},
+        {"call_id": 1},
+        {"call_id": True},
+        {"call_id": ["c1"]},
+    ],
+)
+async def test_status_and_cancel_reject_non_string_or_blank_call_id(
+    server: McpServer, provider: FakeProvider, tool: str, arguments: dict[str, object]
+) -> None:
+    # str() used to coerce numbers, booleans and null into lookup keys, so a
+    # malformed call_id looked like a missing row instead of invalid input.
+    response = await server.handle(tool_call(tool, arguments))
+    assert response is not None and response["result"]["isError"] is True
+    assert _content(response)["code"] == "invalid_call_id"
+    assert provider.cancelled == []

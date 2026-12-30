@@ -27,7 +27,7 @@ SERVER_NAME = "bond-openai"
 _CALL_ID_SCHEMA: dict[str, Any] = {
     "type": "object",
     "required": ["call_id"],
-    "properties": {"call_id": {"type": "string"}},
+    "properties": {"call_id": {"type": "string", "minLength": 1}},
 }
 
 TOOLS: list[dict[str, Any]] = [
@@ -141,12 +141,12 @@ class McpServer:
             if name == "bond.create_phone_task":
                 return _tool_result(request_id, await self._create(args))
             if name == "bond.get_phone_task_status":
-                result = await self.service.status(str(args.get("call_id", "")))
+                result = await self.service.status(_require_call_id(args))
                 if result is None:
                     raise PolicyError("not_found", "Unknown call_id")
                 return _tool_result(request_id, result.as_dict())
             if name == "bond.cancel_phone_task":
-                result = await self.service.cancel(str(args.get("call_id", "")))
+                result = await self.service.cancel(_require_call_id(args))
                 if result is None:
                     raise PolicyError("not_found", "Unknown call_id")
                 return _tool_result(request_id, result.as_dict())
@@ -191,6 +191,15 @@ class McpServer:
         data = result.as_dict()
         data["replayed"] = replayed
         return data
+
+
+def _require_call_id(args: dict[str, Any]) -> str:
+    # str() used to turn null into "None" and lists into "['c1']", so a
+    # malformed call_id was looked up as a missing row instead of rejected.
+    value = args.get("call_id")
+    if not isinstance(value, str) or not value.strip():
+        raise PolicyError("invalid_call_id", "call_id must be a non-empty string")
+    return value.strip()
 
 
 def _result(request_id: Any, result: Any) -> dict[str, Any]:
