@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import pytest
@@ -102,6 +103,28 @@ async def test_twilio_status_callback_encodes_slash_in_call_id(
     callback = calls.created[0]["status_callback"]
     assert "call_id=call%2Fwith%2Fslash" in callback
     assert "call/with/slash" not in callback
+
+
+async def test_twilio_place_call_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    # asyncio.to_thread had no deadline, so a hung Twilio REST call blocked forever.
+    monkeypatch.setattr("fredo.telephony.REST_TIMEOUT_SECONDS", 0.05)
+
+    class SlowCalls:
+        def create(self, **kwargs: Any) -> Any:
+            del kwargs
+            time.sleep(1)
+            return type("Call", (), {"sid": "CA123"})()
+
+    class FakeClient:
+        def __init__(self, sid: str, token: str) -> None:
+            del sid, token
+            self.calls = SlowCalls()
+
+    monkeypatch.setattr("twilio.rest.Client", FakeClient)
+    with pytest.raises(TelephonyError, match="timed out"):
+        await TwilioTelephony(_settings()).place_call(
+            CallRequest(to="+33600000000", intent="Reserve"), "call-1"
+        )
 
 
 def test_twiml_escapes_call_id_and_requires_https() -> None:
