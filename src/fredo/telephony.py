@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import html
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 from urllib.parse import quote, urlsplit
 
 from .models import CallRequest
 from .settings import Settings
+
+# DemoProvider bounds relay HTTP at 15s; Twilio REST used to hang forever.
+REST_TIMEOUT_SECONDS = 15.0
 
 
 class TelephonyError(RuntimeError):
@@ -77,10 +81,7 @@ class TwilioTelephony:
             )
             return str(call.sid)
 
-        try:
-            return await asyncio.to_thread(_create)
-        except Exception as exc:
-            raise TelephonyError("Carrier rejected the outbound call") from exc
+        return await _carrier_call(_create, "Carrier rejected the outbound call")
 
     async def hangup(self, provider_call_id: str) -> None:
         settings = self.settings
@@ -95,10 +96,7 @@ class TwilioTelephony:
             client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
             client.calls(provider_call_id).update(status="completed")
 
-        try:
-            await asyncio.to_thread(_hangup)
-        except Exception as exc:
-            raise TelephonyError("Carrier hangup failed") from exc
+        await _carrier_call(_hangup, "Carrier hangup failed")
 
     async def get_status(self, provider_call_id: str) -> str:
         settings = self.settings
@@ -113,10 +111,16 @@ class TwilioTelephony:
             client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
             return str(client.calls(provider_call_id).fetch().status)
 
-        try:
-            return await asyncio.to_thread(_fetch)
-        except Exception as exc:
-            raise TelephonyError("Carrier status lookup failed") from exc
+        return await _carrier_call(_fetch, "Carrier status lookup failed")
+
+
+async def _carrier_call[T](work: Callable[[], T], error: str) -> T:
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(work), timeout=REST_TIMEOUT_SECONDS)
+    except TimeoutError as exc:
+        raise TelephonyError("Carrier request timed out") from exc
+    except Exception as exc:
+        raise TelephonyError(error) from exc
 
 
 class MockTelephony:

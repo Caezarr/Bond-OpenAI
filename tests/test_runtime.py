@@ -70,6 +70,46 @@ def test_status_callback_unknown_call(reserved: tuple[TaskStore, str]) -> None:
     assert response.status_code == 404
 
 
+def test_media_start_does_not_revive_a_terminal_task(reserved: tuple[TaskStore, str]) -> None:
+    from bond_mcp.runtime import apply_media_start
+
+    store, call_id = reserved
+    result = store.get(call_id)
+    assert result is not None
+    result.status = TaskState.CANCELLED
+    store.update(result)
+    assert apply_media_start(store, call_id, "CA123") is None
+    stored = store.get(call_id)
+    assert stored is not None and stored.status is TaskState.CANCELLED
+    assert stored.provider_call_id is None
+
+
+def test_media_start_marks_active_task_in_progress(reserved: tuple[TaskStore, str]) -> None:
+    from bond_mcp.runtime import apply_media_start
+
+    store, call_id = reserved
+    updated = apply_media_start(store, call_id, "CA123")
+    assert updated is not None and updated.status is TaskState.IN_PROGRESS
+    assert updated.provider_call_id == "CA123"
+
+
+def test_media_outcome_does_not_overwrite_a_terminal_task(
+    reserved: tuple[TaskStore, str],
+) -> None:
+    from bond_mcp.runtime import apply_media_outcome
+
+    store, call_id = reserved
+    result = store.get(call_id)
+    assert result is not None
+    result.status = TaskState.FAILED
+    store.update(result)
+    apply_media_outcome(store, call_id, {"summary": "should be ignored"})
+    stored = store.get(call_id)
+    assert stored is not None
+    assert stored.status is TaskState.FAILED
+    assert stored.summary is None
+
+
 def test_media_stream_rejects_unsigned_connection(reserved: tuple[TaskStore, str]) -> None:
     from starlette.websockets import WebSocketDisconnect
 
