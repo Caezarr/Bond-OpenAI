@@ -28,10 +28,31 @@ from fredo.telephony import telephony_from_settings
 from fredo.voice_agent import VoiceAgentSession
 
 from .lifecycle import TWILIO_CALLBACK_STATES
-from .models import TERMINAL_STATES, TaskState
+from .models import TERMINAL_STATES, PhoneResult, TaskState
 from .store import TaskStore
 
 logger = logging.getLogger(__name__)
+
+
+def apply_media_start(store: TaskStore, call_id: str, provider_call_id: str) -> PhoneResult | None:
+    """Mark a live media session in progress. Terminal rows are left unchanged."""
+    result = store.get(call_id)
+    if result is None or result.status in TERMINAL_STATES:
+        return None
+    result.status = TaskState.IN_PROGRESS
+    result.provider_call_id = provider_call_id or result.provider_call_id
+    return store.update(result)
+
+
+def apply_media_outcome(store: TaskStore, call_id: str, outcome: dict[str, object]) -> None:
+    """Record finish_demo on an active call. Terminal rows are left unchanged."""
+    result = store.get(call_id)
+    if result is None or result.status in TERMINAL_STATES:
+        return
+    result.status = TaskState.COMPLETED
+    result.outcome = "conversation_completed"
+    result.summary = str(outcome.get("summary", "")).strip()[:1000] or None
+    store.update(result)
 
 
 def create_runtime_app(settings: Settings, store: TaskStore) -> Starlette:
@@ -78,23 +99,17 @@ def create_runtime_app(settings: Settings, store: TaskStore) -> Starlette:
             call_id = str(params.get("fredoCallId", ""))
             provider_call_id = str(start_data.get("callSid", ""))
             task = store.get_task(call_id)
-            result = store.get(call_id)
+            result = apply_media_start(store, call_id, provider_call_id)
             if not task or not result:
                 await websocket.close(code=1008)
                 return
-            result.status = TaskState.IN_PROGRESS
-            result.provider_call_id = provider_call_id or result.provider_call_id
-            store.update(result)
 
             async def on_transcript(_role: str, _content: str) -> None:
                 # Transcripts are deliberately not retained or logged.
                 return
 
             async def on_outcome(outcome: dict[str, object]) -> None:
-                result.status = TaskState.COMPLETED
-                result.outcome = "conversation_completed"
-                result.summary = str(outcome.get("summary", "")).strip()[:1000] or None
-                store.update(result)
+                apply_media_outcome(store, call_id, outcome)
 
             session = VoiceAgentSession(
                 twilio_ws=websocket,
